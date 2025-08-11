@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>财务管理简答题备考助手</title>
+    <!-- 使用 Tailwind CSS 加载，用于美化界面 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .timer-display {
+            font-variant-numeric: tabular-nums;
+        }
+        .answer-content pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <!-- 主应用容器 -->
+    <div class="bg-white rounded-2xl shadow-xl p-8 max-w-4xl w-full flex flex-col gap-8">
+        
+        <!-- 顶部功能区：计时器 -->
+        <div class="flex-1 space-y-4">
+            <!-- 计时器部分 -->
+            <div class="bg-gradient-to-br from-green-500 to-emerald-600 text-white rounded-xl p-6 shadow-lg text-center">
+                <div class="text-lg font-semibold mb-2">简答题倒计时</div>
+                <div class="flex items-center justify-center space-x-4 mb-4">
+                    <input type="number" id="time-input" value="10" min="1" max="60" class="w-24 text-center p-2 rounded-md bg-white text-emerald-600 font-bold" />
+                    <span class="text-lg">分钟</span>
+                </div>
+                <div id="timer" class="text-6xl font-bold timer-display">10:00</div>
+                <div class="mt-4 flex justify-center space-x-4">
+                    <button id="start-btn" class="bg-white text-emerald-600 px-6 py-2 rounded-full font-bold shadow-md hover:bg-gray-100 transition-colors">开始</button>
+                    <button id="reset-btn" class="bg-white text-emerald-600 px-6 py-2 rounded-full font-bold shadow-md hover:bg-gray-100 transition-colors">重置</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 题目内容区 -->
+        <div class="flex-1 bg-gray-50 rounded-xl p-6 shadow-inner overflow-y-auto max-h-[80vh] flex flex-col">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-4">财务管理简答题练习</h2>
+            <div id="exam-content" class="prose max-w-none text-gray-700 text-sm flex-1">
+                <p class="text-center font-bold text-lg text-emerald-600">从下方列表中选择题型和题目来开始练习</p>
+                <div id="controls" class="flex flex-wrap gap-4 justify-center mt-4 mb-8">
+                    <!-- 题型分类选择 -->
+                    <select id="category-select" class="rounded-md border-gray-300 shadow-sm focus:border-emerald-300 focus:ring focus:ring-emerald-200 focus:ring-opacity-50">
+                        <option value="">选择题型分类</option>
+                        <option value="成本分析与本量利">成本分析与本量利</option>
+                        <option value="投资项目评价">投资项目评价</option>
+                        <option value="筹资管理与资本结构">筹资管理与资本结构</option>
+                        <option value="营运资金管理与信用">营运资金管理与信用</option>
+                        <option value="股票与投资组合">股票与投资组合</option>
+                        <option value="预算与绩效管理">预算与绩效管理</option>
+                    </select>
+                    <!-- 题目选择 -->
+                    <select id="question-select" class="rounded-md border-gray-300 shadow-sm focus:border-emerald-300 focus:ring focus:ring-emerald-200 focus:ring-opacity-50" disabled>
+                        <option value="">选择题目</option>
+                    </select>
+                    <button id="load-btn" class="bg-emerald-600 text-white px-4 py-2 rounded-lg shadow-md hover:bg-emerald-700 transition-colors" disabled>加载题目</button>
+                </div>
+                <div id="question-display" class="border-t border-gray-200 pt-6">
+                    <!-- 题目内容将加载到此处 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 消息弹窗 -->
+    <div id="message-box" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg p-6 shadow-2xl text-center max-w-sm w-full">
+            <p id="message-text" class="text-xl font-semibold text-gray-800 mb-4"></p>
+            <button id="close-message-btn" class="bg-emerald-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-emerald-700 transition-colors">确定</button>
+        </div>
+    </div>
+
+    <script>
+        // JavaScript for the timer and content loading
+        const timeInput = document.getElementById('time-input');
+        const timerDisplay = document.getElementById('timer');
+        const startBtn = document.getElementById('start-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const categorySelect = document.getElementById('category-select');
+        const questionSelect = document.getElementById('question-select');
+        const loadBtn = document.getElementById('load-btn');
+        const questionDisplay = document.getElementById('question-display');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+        const closeMessageBtn = document.getElementById('close-message-btn');
+
+        let countdown;
+        let timeLeft;
+        let isRunning = false;
+
+        // 计时器功能
+        function startTimer() {
+            if (isRunning) return;
+            if (timeLeft <= 0) {
+                showMessage("时间到！请重置计时器。");
+                return;
+            }
+            isRunning = true;
+            timeInput.disabled = true;
+            countdown = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                if (timeLeft <= 0) {
+                    clearInterval(countdown);
+                    isRunning = false;
+                    timeInput.disabled = false;
+                    showMessage("时间到！请检查答题情况。");
+                }
+            }, 1000);
+        }
+
+        function resetTimer() {
+            clearInterval(countdown);
+            isRunning = false;
+            timeLeft = timeInput.value * 60;
+            updateTimerDisplay();
+            timeInput.disabled = false;
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        timeInput.addEventListener('change', () => {
+            if (!isRunning) {
+                resetTimer();
+            }
+        });
+
+        startBtn.addEventListener('click', startTimer);
+        resetBtn.addEventListener('click', resetTimer);
+
+        resetTimer(); // 初始化计时器
+
+        // 题目和答案数据
+        const examData = {
+            '成本分析与本量利': {
+                '2020年计算分析题3': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2020年计算分析题3 (本小题5分)</h4>
+                        <p>甲公司生产销售A、B、C三种产品，采用联合单位法进行本量利分析，由2件A产品、1件B产品和2件C产品构成一个联合单位。已知固定成本总额为72000元，产品产销量、单价和单位变动成本数据如下表所示。</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">A产品</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">B产品</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">C产品</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">产销量(件)</td><td class="px-6 py-4 whitespace-nowrap">2 000</td><td class="px-6 py-4 whitespace-nowrap">1 000</td><td class="px-6 py-4 whitespace-nowrap">2 000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">单价(元)</td><td class="px-6 py-4 whitespace-nowrap">60</td><td class="px-6 py-4 whitespace-nowrap">90</td><td class="px-6 py-4 whitespace-nowrap">75</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">单位变动成本(元)</td><td class="px-6 py-4 whitespace-nowrap">40</td><td class="px-6 py-4 whitespace-nowrap">60</td><td class="px-6 py-4 whitespace-nowrap">50</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算联合单价。</p>
+                        <p>(2) 计算联合单位变动成本。</p>
+                        <p>(3) 计算联合盈亏平衡点的业务量。</p>
+                        <p>(4) 计算A产品盈亏平衡点的业务量。</p>
+                        <p>(5) 计算三种产品的综合边际贡献率。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1)计算联合单价。</strong></p>
+                        <p>联合单价 = $60\times2+90\times1+75\times2=360(\overline{\pi})$。</p>
+                        <p><strong>(2)计算联合单位变动成本。</strong></p>
+                        <p>联合单位变动成本 = $40\times2+60\times1+50\times2=240(\overline{\pi})$。</p>
+                        <p><strong>(3)计算联合盈亏平衡点的业务量。</strong></p>
+                        <p>联合盈亏平衡点的销售量 = $72~000\div(360-240)=600$(联合单位)。</p>
+                        <p><strong>(4)计算A产品盈亏平衡点的业务量。</strong></p>
+                        <p>A产品盈亏平衡点的销售量 = $600\times2=1~200$(件)。</p>
+                        <p><strong>(5)计算三种产品的综合边际贡献率。</strong></p>
+                        <p>三种产品的综合边际贡献率 = (联合单价-联合单位变动成本) / 联合单价 $\times100\%=(360-240)\div360\times100\%=33.33\%$。</p>
+                    `
+                },
+                '2023年计算分析题1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2023年计算分析题1 (本小题5分)</h4>
+                        <p>甲公司生产销售某产品，产销平衡。2022年销售量为250万件，产品单价为20元/件，单位变动成本为12元/件，固定成本总额为1000万元，利息费用为200万元。预计2023年销售量增长10%，产品单价、单位变动成本及固定成本总额保持不变。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算2022年的息税前利润。</p>
+                        <p>(2) 以2022年为基期，计算如下指标：①经营杠杆系数；②财务杠杆系数；③总杠杆系数。</p>
+                        <p>(3) 计算2023年的预计息税前利润增长率。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算2022年的息税前利润。</strong></p>
+                        <p>2022年的息税前利润 = $250\times(20-12)-1000=1000$(万元)。</p>
+                        <p><strong>(2) 以2022年为基期，计算如下指标：</strong></p>
+                        <p>① 经营杠杆系数 = (息税前利润+固定成本)/息税前利润 = $(1~000+1~000)/1~000=2$。</p>
+                        <p>② 财务杠杆系数 = 息税前利润/(息税前利润-利息费用) = $1~000/(1~000-200)=1.25$。</p>
+                        <p>③ 总杠杆系数 = 经营杠杆系数 × 财务杠杆系数 = $2\times1.25=2.5$。</p>
+                        <p><strong>(3) 计算2023年的预计息税前利润增长率。</strong></p>
+                        <p>2023年的预计息税前利润增长率 = 经营杠杆系数 × 预计销售量变动率 = $2\times10\%=20\%$。</p>
+                    `
+                },
+                '2023年计算分析题3': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2023年计算分析题3 (本小题5分)</h4>
+                        <p>甲公司生产销售A产品，产销平衡。2023年度有关资料如下：</p>
+                        <p><strong>(1)</strong>A产品年设计生产能力为15000件，2023年计划生产12000件，预计单位变动成本为199.5元/件，固定成本总额为684000元。A产品的消费税税率为5%。</p>
+                        <p><strong>(2)</strong>公司接到一个额外订单，订购A产品2000件，客户报价为290元/件。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 不考虑额外订单，若公司要求的成本利润率为20%，运用全部成本费用加成定价法计算计划内A产品的单价。</p>
+                        <p>(2) 不考虑额外订单，若公司要求至少达到盈亏平衡，运用保本点定价法计算计划内A产品的最低销售单价。</p>
+                        <p>(3) 对于额外订单，公司要求其利润达到A产品变动成本的25%，运用变动成本加成定价法计算计划外A产品的单价。判断公司是否应接受这个额外订单，并说明理由。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算计划内A产品的单价。</strong></p>
+                        <p>设计划内单价为 $P_{1}$: $P_{1}\times(1-5\%)=(199.5+684~000\div12~000)\times(1+20\%)$。</p>
+                        <p>解得：$P_{1}=324(\vec{\pi L})$。</p>
+                        <p><strong>(2) 计算计划内A产品的最低销售单价。</strong></p>
+                        <p>设盈亏平衡时单价为 $P_{2}$: $12~000\times[P_{2}\times(1-5\%)-199.5]-684~000=0$。</p>
+                        <p>解得：$P_{2}=270(\vec{\pi L})$。</p>
+                        <p><strong>(3) 计算计划外A产品的单价。</strong></p>
+                        <p>设计划外单价为 $P_{3}$: $P_{3}\times(1-5\%)=199.5\times(1+25\%)$。</p>
+                        <p>解得：$P_{3}=262.5(\vec{\pi L})$。</p>
+                        <p>应当接受这个额外订单。因为客户报价每件产品290元大于单价262.5元。</p>
+                    `
+                },
+                '2024年计算分析题1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2024年计算分析题1 (本小题5分)</h4>
+                        <p>甲公司生产一批商品，单价为100元/件，单位变动成本60元/件，目前采用现销政策，年销量50000件，为扩大销售量，计划采用信用政策，信用条件为“2/10,1/20,N/30”。预计有50%客户（按30天信用期所能实现的销量计算，下同）在第10天付款，30%客户在第20天付款，其余客户在第30天付款。若采用信用政策，销售量提高20%，收账费用增加10000元，假设同等风险投资的最低收益率为10%，一年按360天计算。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算利用信用政策增加的边际贡献。</p>
+                        <p>(2) 计算利用信用政策增加的现金折扣成本。</p>
+                        <p>(3) 计算利用信用政策增加的应收账款机会成本。</p>
+                        <p>(4) 计算利用信用政策增加的税前损益，并判断采用信用政策是否可行。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算利用信用政策增加的边际贡献。</strong></p>
+                        <p>单位边际贡献 = $100-60=40$ (元/件)。</p>
+                        <p>增加的边际贡献 = $50000\times20\%\times40=400000$ (元)。</p>
+                        <p><strong>(2) 计算利用信用政策增加的现金折扣成本。</strong></p>
+                        <p>利用信用政策后全年销售额 = $50000\times(1+20\%)\times100=6000000$ (元)。</p>
+                        <p>增加的现金折扣成本 = $6000000\times50\%\times2\%+6000000\times30\%\times1\%=78000$ (元)。</p>
+                        <p><strong>(3) 计算利用信用政策增加的应收账款机会成本。</strong></p>
+                        <p>平均收现期 = $10\times50\%+20\times30\%+30\times20\%=17$ (天)。</p>
+                        <p>变动成本率 = $60\div100=60\%$。</p>
+                        <p>应收账款的机会成本 = $6000000\div360\times17\times60\%\times10\%=17000$ (元)。</p>
+                        <p><strong>(4) 计算利用信用政策增加的税前损益，并判断采用信用政策是否可行。</strong></p>
+                        <p>增加的税前损益 = $400000-78000-17000-10000=295000$ (元)。</p>
+                        <p>由于增加的税前损益大于0，该信用政策可行。</p>
+                    `
+                },
+                '2024年计算分析题3': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2024年计算分析题3 (本小题5分)</h4>
+                        <p>2023年1月1日，甲从租赁公司租入一套价值为800万元的设备，租期3年，租赁期满时预计残值为40万元，归租赁公司所有。租金采用等额年金法计算，在租期内每年年末支付一次，年利率6%，租赁手续费率为每年2%。有关货币时间价值系数如下：(P/F, 6%, 3) =0.8396, (P/F, 8%, 3)=0.7938, (P/A, 6%, 3)=2.6730, (P/A, 8%, 3)=2.5771。</p>
+                        <p>2023-2025年租金摊销计划表</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年份</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年初本金</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">支付租金</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">应计租费</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">本金偿还额</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年末本金余额</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">2023</td><td class="px-6 py-4 whitespace-nowrap">800</td><td class="px-6 py-4 whitespace-nowrap">(A)</td><td class="px-6 py-4 whitespace-nowrap">(B)</td><td class="px-6 py-4 whitespace-nowrap">(C)</td><td class="px-6 py-4 whitespace-nowrap">(D)</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">2024</td><td class="px-6 py-4 whitespace-nowrap">(E)</td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">2025</td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td></tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>计算表中字母（A）-（E）代表的数值。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p>租赁折现率 = $6\%+2\%=8\%$</p>
+                        <p>设每年租金为A，则 $800 = A\times(P/A, 8\%, 3) + 40\times(P/F, 8\%, 3)$</p>
+                        <p>解得：A (每年租金) ≈ 298.11 (万元)。</p>
+                        <p>B (2023年应计租费) = $800\times8\%=64$ (万元)。</p>
+                        <p>C (2023年本金偿还额) = $298.11-64=234.11$ (万元)。</p>
+                        <p>D (2023年末本金余额) = $800-234.11=565.89$ (万元)。</p>
+                        <p>E (2024年初本金) = 2023年末本金余额 = $565.89$ (万元)。</p>
+                        <p>因此，(A) = 298.11, (B) = 64, (C) = 234.11, (D) = 565.89, (E) = 565.89。</p>
+                    `
+                },
+                '2025年模拟（一）计算分析题3': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2025年模拟（一）计算分析题3 (本小题5分)</h4>
+                        <p>丁公司某零部件的年需要量为36000件，采购单价为15元，每次订货成本720元。假定预计交货期内的需求为1000件，但有20%的概率生产需要量为1100件，10%的概率生产需要量为1200件。已知该零部件的单位储存变动成本为4元，单位缺货成本为6元，一年按360天计算。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算与该零部件相关的下列指标：①经济订货批量。②每年最佳订货次数。③预计交货期。</p>
+                        <p>(2) 假定与保险储备相关的缺货成本等于“平均每次缺货量×单位缺货成本×订货次数”，其中“平均缺货量”是各种可能的缺货量及其出现的概率为权数的加权平均值，计算保险储备为100件时的相关总成本。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算与该零部件相关的下列指标。</strong></p>
+                        <p>① 经济订货批量 = $\sqrt{(2\times36000\times720)\div4}=3600$ (件)。</p>
+                        <p>② 每年最佳订货次数 = $36000\div3600=10$ (次)。</p>
+                        <p>③ 每日需要量 = $36000\div360=100$ (件)。预计交货期 = $1000\div100=10$ (天)。</p>
+                        <p><strong>(2) 计算保险储备为100件时的相关总成本。</strong></p>
+                        <p>再订货点 = 预计交货期内的需求 + 保险储备 = $1000+100=1100$ (件)。</p>
+                        <p>平均每次缺货量 = $(1200-1100)\times0.1 = 10$ (件)。</p>
+                        <p>储存成本 = $100\times4=400$ (元)。</p>
+                        <p>缺货成本 = $10\times6\times10=600$ (元)。</p>
+                        <p>保险储备相关总成本 = $400+600=1000$ (元)。</p>
+                    `
+                },
+                '2025年模拟（二）计算分析题3': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2025年模拟（二）计算分析题3 (本小题5分)</h4>
+                        <p>丙公司部分财务信息如下表所示：</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">2024年末数据</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">2023年末数据</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">2024年度数据</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">应收账款</td><td class="px-6 py-4 whitespace-nowrap">400</td><td class="px-6 py-4 whitespace-nowrap">200</td><td class="px-6 py-4 whitespace-nowrap">营业收入</td><td class="px-6 py-4 whitespace-nowrap">2000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">存货</td><td class="px-6 py-4 whitespace-nowrap">600</td><td class="px-6 py-4 whitespace-nowrap">200</td><td class="px-6 py-4 whitespace-nowrap">营业成本</td><td class="px-6 py-4 whitespace-nowrap">1600</td></tr>
+                            </tbody>
+                        </table>
+                        <p>已知丙公司2024年年末速动比率为1.2，年末现金比率为0.7。假设丙公司流动资产仅由货币资金、应收账款、存货三个项目构成，一年按360天计算。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算2024年应收账款周转天数。</p>
+                        <p>(2) 计算2024年存货周转天数。</p>
+                        <p>(3) 计算2024年末流动负债和速动资产余额。</p>
+                        <p>(4) 计算2024年末流动比率。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算2024年应收账款周转天数。</strong></p>
+                        <p>应收账款周转天数 = $(400+200)\div2\div(2000\div360)\approx54$ (天)。</p>
+                        <p><strong>(2) 计算2024年存货周转天数。</strong></p>
+                        <p>存货周转天数 = $(600+200)\div2\div(1600\div360)=90$ (天)。</p>
+                        <p><strong>(3) 计算2024年末流动负债和速动资产余额。</strong></p>
+                        <p>根据年末速动比率为1.2，年末现金比率为0.7，可得：</p>
+                        <p>年末速动资产 = 货币资金 + 应收账款。</p>
+                        <p>年末速动比率 = 年末速动资产 / 年末流动负债 = $1.2$。</p>
+                        <p>年末现金比率 = 年末货币资金 / 年末流动负债 = $0.7$。</p>
+                        <p>年末货币资金 = $0.7 \times$ 年末流动负债。</p>
+                        <p>年末速动资产 = 年末货币资金 + 年末应收账款 = $0.7 \times$ 年末流动负债 + $400$。</p>
+                        <p>$1.2 \times$ 年末流动负债 = $0.7 \times$ 年末流动负债 + $400$。</p>
+                        <p>解得：年末流动负债 = $800$ (万元)。</p>
+                        <p>年末速动资产 = $1.2 \times 800 = 960$ (万元)。</p>
+                        <p><strong>(4) 计算2024年末流动比率。</strong></p>
+                        <p>年末流动资产 = 年末速动资产 + 年末存货 = $960 + 600 = 1560$ (万元)。</p>
+                        <p>年末流动比率 = 年末流动资产 / 年末流动负债 = $1560 \div 800 = 1.95$。</p>
+                    `
+                },
+                '2025年模拟（三）计算分析题1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2025年模拟（三）计算分析题1 (本小题5分)</h4>
+                        <p>甲公司正在编制2024年第一、二季度的资金预算，相关资料如下：</p>
+                        <p><strong>资料一：</strong>甲公司预计第一、二季度的销量分别为2000件、3000件，单位售价为200元。每季度销售收入中有60%当季收现，剩余40%下季收现，不存在坏账。2024年初应收账款余额为100000元，在第一季度收回。</p>
+                        <p><strong>资料二：</strong>2024年初甲公司无银行借款。甲公司的最佳现金持有量为15000元，如现金不足，可向银行借入短期借款，银行要求借款的金额是1000元的整数倍，借款年利率为8%，新增借款发生在季度期初，偿还借款发生在季度期末，短期借款利息按季度平均计提，并在季度期末偿还。</p>
+                        <p><strong>资料三：</strong>甲公司2024年第一、二季度的资金预算如下表所示。</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">一季度</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">二季度</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">期初现金余额</td><td class="px-6 py-4 whitespace-nowrap">80000</td><td class="px-6 py-4 whitespace-nowrap">*</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">现金收入</td><td class="px-6 py-4 whitespace-nowrap">A</td><td class="px-6 py-4 whitespace-nowrap">*</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">现金支出</td><td class="px-6 py-4 whitespace-nowrap">300000</td><td class="px-6 py-4 whitespace-nowrap">*</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">现金余缺</td><td class="px-6 py-4 whitespace-nowrap">B</td><td class="px-6 py-4 whitespace-nowrap">-10000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">向银行借款</td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap">C</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">归还银行借款及利息</td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">期末现金余额</td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap">D</td></tr>
+                            </tbody>
+                        </table>
+                        <p><strong>要求：</strong></p>
+                        <p>(1) 计算2024年第二季度末甲公司应收账款余额。</p>
+                        <p>(2) 确定上表中字母所代表数值。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算2024年第二季度末甲公司应收账款余额。</strong></p>
+                        <p>2024年第二季度末应收账款余额 = $3000\times200\times40\%=240000$ (元)。</p>
+                        <p><strong>(2) 确定上表中字母所代表数值。</strong></p>
+                        <p>A (一季度现金收入) = $100000+2000\times200\times60\%=340000$ (元)。</p>
+                        <p>B (一季度现金余缺) = $80000+340000-300000=120000$ (元)。</p>
+                        <p>期初现金余额为 $120000$ 元，二季度预计现金收入为 $3000\times200\times60\%+2000\times200\times40\% = 440000$ 元，二季度预计现金支出为 $300000$ 元，则二季度现金余缺为 $120000+440000-300000=260000$ 元。</p>
+                        <p>二季度借款金额C：$260000-15000=245000$。因为期末现金余缺为 $-10000$ 元，所以二季度不需要向银行借款。</p>
+                        <p>D (二季度期末现金余额) = 二季度现金余缺 + 向银行借款 - 归还银行借款及利息 = $120000+440000-300000=260000$。</p>
+                        <p>因此，(A) = 340000，(B) = 120000，(C) = 0，(D) = 260000。</p>
+                    `
+                },
+                '2025年模拟（三）计算分析题2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2025年模拟（三）计算分析题2 (本小题5分)</h4>
+                        <p>甲公司只生产和销售A产品，采用标准成本法进行管理。A产品的生产需要用到X和Y材料，其中：X材料的标准用量为2千克/件，X材料标准单价为10元/千克；Y材料的标准用量为3千克/件，Y材料标准单价为8元/千克。</p>
+                        <p>2024年8月，预计生产A产品500件，单位产品标准工时为2小时，单位产品固定制造费用标准成本为40元。8月份实际产量为550件，实际耗用工时为1050小时，实际发生固定制造费用23000元。经测算，变动制造费用的效率差异为-750元。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算单位A产品直接材料标准成本。</p>
+                        <p>(2) 计算固定制造费用耗费差异、固定制造费用产量差异和固定制造费用效率差异。</p>
+                        <p>(3) 计算变动制造费用标准分配率。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算单位A产品直接材料标准成本。</strong></p>
+                        <p>单位A产品直接材料标准成本 = $2\times10+3\times8=44$ (元)。</p>
+                        <p><strong>(2) 计算固定制造费用差异。</strong></p>
+                        <p>固定制造费用标准分配率 = $40\div2=20$ (元/小时)。</p>
+                        <p>固定制造费用耗费差异 = $23000-500\times2\times20=3000$ (元) (超支)。</p>
+                        <p>固定制造费用产量差异 = $500\times2\times20-550\times2\times20=-1000$ (元) (节约)。</p>
+                        <p>固定制造费用效率差异 = $550\times2\times20-550\times2\times20=0$ (元)。</p>
+                        <p><strong>(3) 计算变动制造费用标准分配率。</strong></p>
+                        <p>变动制造费用效率差异 = (实际工时 - 实际产量标准工时) $\times$ 变动制造费用标准分配率</p>
+                        <p>$-750 = (1050-550\times2)\times$ 变动制造费用标准分配率</p>
+                        <p>解得，变动制造费用标准分配率 = 15 (元/小时)。</p>
+                    `
+                },
+            },
+            '投资项目评价': {
+                '2021年计算分析题1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2021年计算分析题1 (本小题5分)</h4>
+                        <p>某投资者准备购买甲公司的股票，并打算长期持有。甲公司股票当前的市场价格为32元/股，预计未来3年每年股利均为2元/股，随后股利年增长率为10%。甲公司股票的β系数为2，当前无风险收益率为5%，市场平均收益率为10%。</p>
+                        <p>有关货币时间价值系数如下：(P/F, 10%, 3)=0.7513, (P/A, 10%, 3)=2.4869; (P/F, 15%, 3)=0.6575, (P/A, 15%, 3)=2.2832。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 采用资本资产定价模型计算甲公司股票的必要收益率。</p>
+                        <p>(2) 以要求(1)的计算结果作为投资者要求的收益率，采用股票估值模型计算甲公司股票的价值。</p>
+                        <p>(3) 根据要求(2)的计算结果，判断甲公司股票是否值得购买，并说明理由。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算甲公司股票的必要收益率。</strong></p>
+                        <p>甲公司股票的必要收益率 = $R_{f}+\beta\times(R_{m}-R_{f})=5\%+2\times(10\%-5\%)=15\%$。</p>
+                        <p><strong>(2) 计算甲公司股票的价值。</strong></p>
+                        <p>甲公司股票的价值 = $2\times(P/A, 15\%, 3) + 2\times(1+10\%)\div(15\%-10\%)\times(P/F,15\%,3)$</p>
+                        <p>= $2\times2.2832 + 2\times1.1\div0.05\times0.6575\approx33.50$ (元/股)。</p>
+                        <p><strong>(3) 判断甲公司股票是否值得购买。</strong></p>
+                        <p>甲公司股票值得购买。因为甲公司股票的价值33.50元/股大于股票当前的市场价格32元/股。</p>
+                    `
+                },
+                '2022年计算分析题2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2022年计算分析题2 (本小题5分)</h4>
+                        <p>甲公司下设A投资中心，该投资中心目前的投资收益率为17%，剩余收益为300万元，A投资中心面临一个投资额为1500万元的投资机会，若实施该投资，预计A投资中心会增加利润225万元，假定甲公司整体的预期最低投资收益率为11%。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算实施该投资后A投资中心的投资收益率。若甲公司用投资收益率指标考核A投资中心业绩，判断A投资中心是否应当实施该投资。</p>
+                        <p>(2) 计算实施该投资后A投资中心的剩余收益。若甲公司用剩余收益指标考核A投资中心业绩，判断A投资中心是否应当实施该投资。</p>
+                        <p>(3) 从公司整体利益角度，判断甲公司应以哪个指标对A投资中心的业绩进行评价。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算实施该投资后A投资中心的投资收益率。</strong></p>
+                        <p>新增投资前：剩余收益 = 平均经营资产 × (投资收益率 - 最低投资收益率)。</p>
+                        <p>$300 = \text{平均经营资产}\times(17\%-11\%)$，解得，平均经营资产 = $5000$ (万元)。</p>
+                        <p>目前的息税前利润 = $5000\times17\%=850$ (万元)。</p>
+                        <p>实施该投资后的A投资中心的投资收益率 = $(850+225)/(5000+1500)=16.54\%$。</p>
+                        <p>以投资收益率作为考核指标，A投资中心不应当实施该投资，因为实施该投资后的投资收益率(16.54%)小于目前的投资收益率(17%)。</p>
+                        <p><strong>(2) 计算实施该投资后A投资中心的剩余收益。</strong></p>
+                        <p>实施该投资后A投资中心的剩余收益 = $(850+225)-(5000+1500)\times11\% = 360$ (万元)。</p>
+                        <p>以剩余收益作为考核指标，实施该投资后剩余收益增加了60万元(360-300)，则A投资中心应该实施该投资。</p>
+                        <p><strong>(3) 从公司整体利益角度，判断甲公司应以哪个指标对A投资中心的业绩进行评价。</strong></p>
+                        <p>从公司整体利益角度出发，甲公司应使用剩余收益指标对投资中心的业绩进行评价。</p>
+                    `
+                },
+            },
+            '筹资管理与资本结构': {
+                '2023年计算分析题2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2023年计算分析题2 (本小题5分)</h4>
+                        <p>甲公司于2021年初买入两种股票，有关资料如下：</p>
+                        <p><strong>(1)</strong>购买并长期持有X公司股票，购买价格为每股25元。X公司未来每年年末派发的现金股利均为2元/股。</p>
+                        <p><strong>(2)</strong>购买并暂时持有Y公司股票，购买价格为每股22.2元。Y公司2021年末派发现金股利1.72元/股，2022年末派发现金股利2.5元/股，甲公司于2023年初以每股27元的价格出售Y公司股票。</p>
+                        <p>经测算，甲公司对Y公司股票投资的内部收益率介于19%与20%之间。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算对X公司股票投资的内部收益率。</p>
+                        <p>(2) 分别以19%和20%作为折现率，计算对Y公司股票投资的净现值，并采用插值法计算对Y公司股票投资的内部收益率。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算对X公司股票投资的内部收益率。</strong></p>
+                        <p>X公司股票投资的内部收益率 = 现金股利 / 股价 = $2/25=8\%$。</p>
+                        <p><strong>(2) 计算对Y公司股票投资的净现值和内部收益率。</strong></p>
+                        <p>当折现率为19%时，股票投资净现值 = $1.72/(1+19\%)+(2.5+27)/(1+19\%)^{2}-22.2 \approx 0.08$ (元)。</p>
+                        <p>当折现率为20%时，股票投资净现值 = $1.72/(1+20\%)+(2.5+27)/(1+20\%)^{2}-22.2 \approx -0.28$ (元)。</p>
+                        <p>设Y公司股票投资净现值为0时的折现率为x，运用插值法：</p>
+                        <p>$(20\%-x)/(20\%-19\%) = (-0.28-0)/(-0.28-0.08)$</p>
+                        <p>解得：$x \approx 19.22\%$。</p>
+                        <p>所以，Y公司股票投资的内部收益率为19.22%。</p>
+                    `
+                },
+                '2024年计算分析题2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2024年计算分析题2 (本小题5分)</h4>
+                        <p>甲公司是一家股份有限公司，企业所得税税率为25%，公司目前普通股股数为2000万股，债务资金为3000万元，年利息费用为300万元，公司为扩大规模，需要追加筹资2000万元，有以下两种方案可选，假设不存在筹资费用。</p>
+                        <p>A方案：以每股10元的价格增发普通股100万股，同时向银行取得长期借款1000万元，借款年利率为4%，每年付息一次，到期一次还本。</p>
+                        <p>B方案：按面值发行公司债券2000万元，票面利率8%，每年付息一次，到期一次还本。公司追加筹资后年息税前利润预计在2500万元到3200万元之间。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算两种方案的每股收益无差别点。</p>
+                        <p>(2) 计算每股收益无差别点上的每股收益。</p>
+                        <p>(3) 基于每股收益分析法，判断公司应采用哪种筹资方案。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算两种方案的每股收益无差别点。</strong></p>
+                        <p>设每股收益无差别点为EBIT，根据公式：</p>
+                        <p>$[EBIT - (300+1000\times4\%)]\times(1-25\%) / (100+2000) = [EBIT - (300+2000\times8\%)]\times(1-25\%) / 2000$</p>
+                        <p>解得：EBIT = $2860$ (万元)。</p>
+                        <p><strong>(2) 计算每股收益无差别点上的每股收益。</strong></p>
+                        <p>EPS = $[2860-(300+1000\times4\%)]\times(1-25\%) / (100+2000) = 0.9$ (元/股)。</p>
+                        <p><strong>(3) 基于每股收益分析法，判断公司应采用哪种筹资方案。</strong></p>
+                        <p>当2500万元 < 预期息税前利润 < 2860万元时，选择方案A。</p>
+                        <p>当2860万元 < 预期息税前利润 < 3200万元时，选择方案B。</p>
+                    `
+                },
+                '2025年模拟（一）计算分析题1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2025年模拟（一）计算分析题1 (本小题5分)</h4>
+                        <p>甲公司仅生产A产品，年销量10万件，边际贡献总额400万元，固定成本总额200万元。已知甲公司目前发行在外的普通股为100万股，已发行利率为10%公司债券400万元。甲公司计划为一个新的投资项目对外筹资500万元，现有两个方案可供选择：</p>
+                        <p><strong>(1)</strong> 按照12%的利率发行债券。</p>
+                        <p><strong>(2)</strong> 按照每股20元发行新股。</p>
+                        <p>预计新项目投产以后，甲公司年销量将提升10%。甲公司适用的所得税税率为25%，假定经营杠杆系数以及其他条件保持不变。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算新项目投产前，甲公司的息税前利润和经营杠杆系数。</p>
+                        <p>(2) 计算新项目投产后，甲公司预计的息税前利润。</p>
+                        <p>(3) 计算两种方案的每股收益无差别点，并判断公司应当选择何种筹资方案。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算新项目投产前，甲公司的息税前利润和经营杠杆系数。</strong></p>
+                        <p>新项目投产前甲公司的息税前利润 = $400-200=200$ (万元)。</p>
+                        <p>经营杠杆系数 = 边际贡献 / 息税前利润 = $400 \div 200 = 2$。</p>
+                        <p><strong>(2) 计算新项目投产后，甲公司预计的息税前利润。</strong></p>
+                        <p>新项目投产后甲公司息税前利润的变动率 = 经营杠杆系数 $\times$ 销售量变动率 = $2\times10\%=20\%$。</p>
+                        <p>预计的息税前利润 = $200\times(1+20\%)=240$ (万元)。</p>
+                        <p><strong>(3) 计算两种方案的每股收益无差别点。</strong></p>
+                        <p>设每股收益无差别点为X，根据每股收益无差别点法：</p>
+                        <p>$(X-10\%\times400-12\%\times500)\times(1-25\%) / 100 = (X-10\%\times400)\times(1-25\%) / (100+500\div20)$</p>
+                        <p>解得：X = $340$ (万元)。</p>
+                        <p>由于预计息税前利润(240万元)小于每股收益无差别点(340万元)，故应当采用股权筹资方案，即选择方案2。</p>
+                    `
+                },
+            },
+            '营运资金管理与信用': {
+                '2022年计算分析题1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2022年计算分析题1 (本小题5分)</h4>
+                        <p>甲公司生产销售A产品，公司在2021年末编制2022年一季度的经营预算，有关资料如下：</p>
+                        <p><strong>资料一：</strong>第一季度A产品销售单价为500元/件，每月销售额中有60%在当月收回现金，剩余40%在下月收回，已知1月初应收账款余额为2400000元。</p>
+                        <p><strong>资料二：</strong>第一季度A产品各月预计销售量分别为12000件、10000件和14000件，A产品每月末库存量预计为下月销售量的15%，已知1月初库存量为1800件。</p>
+                        <p><strong>资料三：</strong>生产A产品的工时标准为3小时/件，变动制造费用标准分配率为40元/小时。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算1月份的预计生产量。</p>
+                        <p>(2) 计算2月份的预计现金收入。</p>
+                        <p>(3) 计算2月份的变动制造费用预算总额。</p>
+                        <p>(4) 计算3月末的预计应收账款余额。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算1月份的预计生产量。</strong></p>
+                        <p>1月份的预计生产量 = 本月末预计库存量 + 本月预计销售量 - 本月初预计库存量 = $10000\times15\%+12000-1800=11700$ (件)。</p>
+                        <p><strong>(2) 计算2月份的预计现金收入。</strong></p>
+                        <p>2月份的预计现金收入 = 当月预计销售收入的60% + 上月预计销售收入的40% = $10000\times500\times60\%+12000\times500\times40\%=5400000$ (元)。</p>
+                        <p><strong>(3) 计算2月份的变动制造费用预算总额。</strong></p>
+                        <p>2月份的预计生产量 = $14000\times15\%+10000-10000\times15\%=10600$ (件)。</p>
+                        <p>2月份的变动制造费用预算总额 = $10600\times3\times40=1272000$ (元)。</p>
+                        <p><strong>(4) 计算3月末的预计应收账款余额。</strong></p>
+                        <p>3月末的预计应收账款余额 = 3月预计销售量 $\times$ 单价 $\times$ 本月销售收入的40% = $14000\times500\times40\%=2800000$ (元)。</p>
+                    `
+                },
+                '2025年模拟（二）计算分析题1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2025年模拟（二）计算分析题1 (本小题5分)</h4>
+                        <p>甲公司预计年度现金需求总额为5000万元，每次将短期投资转换为现金的交易成本为2000元，持有现金的机会成本率为10%。甲公司拟大力推广电子交易方式，预计可将交易成本降低50%。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算甲公司的最佳现金持有量、最佳交易次数、最低交易成本。</p>
+                        <p>(2) 甲公司计划通过短期借款方式满足部分现金需求，假定借款年利率为6%，最高可接受的实际利率水平为7.5%。为保证可动用贷款金额达到1000万元，计算银行借款补偿性余额比例的最大值。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算甲公司的最佳现金持有量、最佳交易次数、最低交易成本。</strong></p>
+                        <p>最佳现金持有量 = $\sqrt{(2\times5000\times2000)\div(10\times50\%)} = \sqrt{40000000} = 20000$ (万元)。</p>
+                        <p>最佳交易次数 = $5000\div20000\approx0.25$ (次)。</p>
+                        <p>最低交易成本 = $2000\times50\%=1000$ (万元)。</p>
+                        <p><strong>(2) 计算银行借款补偿性余额比例的最大值。</strong></p>
+                        <p>设银行借款补偿性余额比例的最大值为X，借款本金为M。</p>
+                        <p>实际利率 = 借款年利率 $\div (1-X)$。则 $6\% \div (1-X) = 7.5\%$。</p>
+                        <p>解得 $X = 20\%$。</p>
+                    `
+                },
+            },
+            '股票与投资组合': {
+                '2020年计算分析题2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2020年计算分析题2 (本小题5分)</h4>
+                        <p>公司拟购买由A、B、C三种股票构成的投资组合，资金权重分别为20%、30%、50%，A、B、C三种股票的β系数为0.8、2和1.5，无风险收益率为4%，市场平均收益率为10%，购买日C股票价格为11元/股，当年已发放股利（D0）为每股0.9元，预期股利按3%的固定比率逐年增长，投资者要求达到的收益率为13%。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算该组合的β系数。</p>
+                        <p>(2) 使用资本资产定价模型，计算该组合必要收益率。</p>
+                        <p>(3) 使用股票估价模型计算C股票价值，并据此判断C股票是否值得单独购买。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算该组合的β系数。</strong></p>
+                        <p>该组合β系数 = $20\%\times0.8+30\%\times2+50\%\times1.5=1.51$。</p>
+                        <p><strong>(2) 使用资本资产定价模型，计算该组合必要收益率。</strong></p>
+                        <p>该组合必要收益率 = $R_{f}+\beta\times(R_{m}-R_{f})=4\%+1.51\times(10\%-4\%)=13.06\%$。</p>
+                        <p><strong>(3) 使用股票估价模型计算C股票价值。</strong></p>
+                        <p>C股票价值 = $\frac{D_{1}}{R_{s}-g} = \frac{D_{0}\times(1+g)}{R_{s}-g} = \frac{0.9\times(1+3\%)}{13\%-3\%}=9.27$ (元)。</p>
+                        <p>因为C股票价值低于股票价格(11元)，所以C股票不值得单独购买。</p>
+                    `
+                },
+                '2025年模拟（一）计算分析题2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2025年模拟（一）计算分析题2 (本小题5分)</h4>
+                        <p>证券市场上有A、B两只股票，已知A、B两只股票的β系数分别为1.5和0.8。已知短期国库券收益率为4%，市场上所有证券平均收益率为12%。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 根据资本资产定价模型，分别计算这两只股票的必要收益率。</p>
+                        <p>(2) 假设乙公司准备长期持有A股票，A股票最近一期发放的股利（D0）为2元/股，预计未来股利按固定比例增长。假设A股票的当前市价为27元，若乙公司拟购入该股票，股利增长率应至少达到多少？</p>
+                        <p>(3) 假设丙公司按照60%和40%的比重分别购买A、B两只股票，计算该投资组合的β系数和必要收益率。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 分别计算这两只股票的必要收益率。</strong></p>
+                        <p>A股票必要收益率 = $4\%+1.5\times(12\%-4\%)=16\%$。</p>
+                        <p>B股票必要收益率 = $4\%+0.8\times(12\%-4\%)=10.4\%$。</p>
+                        <p><strong>(2) 股利增长率应至少达到多少？</strong></p>
+                        <p>设股利增长率为g，根据固定股利增长模型，股票内在价值等于当前市价27元。</p>
+                        <p>$27 = \frac{2\times(1+g)}{16\%-g}$</p>
+                        <p>解得：$g = 8\%$。</p>
+                        <p><strong>(3) 计算该投资组合的β系数和必要收益率。</strong></p>
+                        <p>投资组合的β系数 = $1.5\times60\%+0.8\times40\%=1.22$。</p>
+                        <p>投资组合的必要收益率 = $16\%\times60\%+10.4\%\times40\%=13.76\%$。</p>
+                    `
+                },
+            },
+            '预算与绩效管理': {
+                '2020年计算分析题1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">2020年计算分析题1 (本小题5分)</h4>
+                        <p>甲公司生产销售某产品，现将该产品的人工成本分解为产品产量、单位产品消耗人工工时和小时工资率三个影响因素，采用因素分析法对其人工成本变动进行分析，基期、报告期人工成本信息如下：</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">基期</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">报告期</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">产品产量(件)</td><td class="px-6 py-4 whitespace-nowrap">200</td><td class="px-6 py-4 whitespace-nowrap">220</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">单位产品消耗人工工时(小时)</td><td class="px-6 py-4 whitespace-nowrap">20</td><td class="px-6 py-4 whitespace-nowrap">18</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">小时工资率(元/小时)</td><td class="px-6 py-4 whitespace-nowrap">25</td><td class="px-6 py-4 whitespace-nowrap">30</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算该产品报告期与基期人工成本的差额。</p>
+                        <p>(2) 使用因素分析法，依次计算下列因素变化对报告期与基期人工成本差额的影响：①产品产量；②单位产品消耗人工工时；③小时工资率。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">答案与解析</h4>
+                        <p><strong>(1) 计算该产品报告期与基期人工成本的差额。</strong></p>
+                        <p>基期人工成本 = $200\times20\times25=100000$ (元)。</p>
+                        <p>报告期人工成本 = $220\times18\times30=118800$ (元)。</p>
+                        <p>报告期与基期人工成本的差额 = $118800-100000=18800$ (元)。</p>
+                        <p><strong>(2) 使用因素分析法计算各因素影响。</strong></p>
+                        <p>① 产品产量增加对人工成本差额的影响 = $(220-200)\times20\times25=10000$ (元)。</p>
+                        <p>② 单位产品耗用人工工时减少对人工成本差额的影响 = $220\times(18-20)\times25=-11000$ (元)。</p>
+                        <p>③ 小时工资率提高对人工成本差额的影响 = $220\times18\times(30-25)=19800$ (元)。</p>
+                    `
+                },
+            },
+        };
+
+        categorySelect.addEventListener('change', () => {
+            const category = categorySelect.value;
+            questionSelect.innerHTML = '<option value="">选择题目</option>';
+            loadBtn.disabled = true;
+            if (category) {
+                const questions = examData[category];
+                for (const q in questions) {
+                    const option = document.createElement('option');
+                    option.value = q;
+                    option.textContent = q;
+                    questionSelect.appendChild(option);
+                }
+                questionSelect.disabled = false;
+            } else {
+                questionSelect.disabled = true;
+            }
+        });
+
+        questionSelect.addEventListener('change', () => {
+            loadBtn.disabled = !questionSelect.value;
+        });
+
+        loadBtn.addEventListener('click', () => {
+            const category = categorySelect.value;
+            const q = questionSelect.value;
+            if (category && q) {
+                const data = examData[category][q];
+                questionDisplay.innerHTML = data.question;
+                
+                const answerBtn = document.createElement('button');
+                answerBtn.id = 'show-answer-btn';
+                answerBtn.textContent = '显示答案';
+                answerBtn.className = 'mt-6 w-full bg-emerald-600 text-white px-4 py-2 rounded-lg shadow-md hover:bg-emerald-700 transition-colors';
+                questionDisplay.appendChild(answerBtn);
+
+                const answerDiv = document.createElement('div');
+                answerDiv.id = 'answer-div';
+                answerDiv.className = 'mt-6 p-4 rounded-lg bg-emerald-50 text-gray-800 hidden answer-content';
+                answerDiv.innerHTML = data.answer;
+                questionDisplay.appendChild(answerDiv);
+
+                answerBtn.addEventListener('click', () => {
+                    const isHidden = answerDiv.classList.contains('hidden');
+                    answerDiv.classList.toggle('hidden');
+                    answerBtn.textContent = isHidden ? '隐藏答案' : '显示答案';
+                });
+
+                resetTimer();
+            }
+        });
+
+        // 消息弹窗
+        function showMessage(text) {
+            messageText.textContent = text;
+            messageBox.classList.remove('hidden');
+        }
+
+        closeMessageBtn.addEventListener('click', () => {
+            messageBox.classList.add('hidden');
+        });
+    </script>
+</body>
+</html>
